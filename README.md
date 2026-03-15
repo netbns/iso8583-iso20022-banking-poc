@@ -20,6 +20,37 @@ No business frontend is included. Producers simulate client/card behavior throug
 - `services/producer-iso20022`
 - `services/consumer-banking`
 
+## Tech Stack
+
+### Core Platform
+
+- Java 21
+- Maven multi-module project
+- Spring Boot 3.4.3
+
+### Application Libraries
+
+- Spring Web (`spring-boot-starter-web`) for REST APIs
+- Spring Kafka (`spring-kafka`) for producer/consumer messaging
+- Spring Data JPA (`spring-boot-starter-data-jpa`) for persistence
+- PostgreSQL JDBC driver (`org.postgresql:postgresql`)
+- Spring Boot Actuator (`spring-boot-starter-actuator`) for health and metrics
+
+### Observability Libraries
+
+- Micrometer Tracing OTel bridge (`micrometer-tracing-bridge-otel`)
+- OpenTelemetry OTLP exporter (`opentelemetry-exporter-otlp`)
+- Micrometer OTLP registry (`micrometer-registry-otlp`)
+
+### Infrastructure
+
+- Apache Kafka (KRaft mode in Kubernetes)
+- PostgreSQL
+- Minikube + Kubernetes manifests
+- OpenTelemetry Collector
+- Elasticsearch + Kibana
+- Filebeat
+
 ## Technical Documentation
 
 - [Producer Services](docs/PRODUCER_SERVICES.md)
@@ -143,6 +174,28 @@ http://otel-collector.payment-poc.svc:4318/v1/traces
 ## Next Steps
 
 - Add dashboards and alerts for transaction latency, DLQ growth, and consumer lag
+
+## Author
+
+Diego Alonso Espinosa Jimenez - [@netbns](https://github.com/netbns)
+
+## Acknowledgments
+
+- Thanks to the open-source communities behind Spring, Kafka, PostgreSQL, OpenTelemetry, and Elastic.
+- Thanks to the Spec Driven Development mindset used to shape this PoC.
+
+## Support
+
+For questions or issues:
+
+- Open an issue on GitHub
+- Email: da.espinosa@uniandes.edu.co
+
+## License
+
+This project is a Proof of Concept for educational purposes.
+
+Built with ❤️ and Spec Driven Development.
 
 ## Create GitHub Repository
 
