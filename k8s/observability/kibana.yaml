@@ -1,0 +1,73 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kibana
+  namespace: payment-poc
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kibana
+  template:
+    metadata:
+      labels:
+        app: kibana
+    spec:
+      containers:
+        - name: kibana
+          image: docker.elastic.co/kibana/kibana:8.17.3
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5601
+          env:
+            - name: ELASTICSEARCH_HOSTS
+              value: http://elasticsearch.payment-poc.svc:9200
+            - name: XPACK_SECURITY_ENABLED
+              value: "false"
+            - name: TELEMETRY_OPTIN
+              value: "false"
+            - name: TELEMETRY_ALLOWCHANGINGOPTINSTATUS
+              value: "false"
+            - name: TELEMETRY_ENABLED
+              value: "false"
+            - name: NEWSFEED_ENABLED
+              value: "false"
+            - name: XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY
+              value: 8f3d4a7c1b2e9f0a4d6c8e1f3b5a7c9d
+            - name: XPACK_SECURITY_ENCRYPTIONKEY
+              value: 9a1e3c5f7b2d4a6c8e0f1b3d5a7c9e2f
+            - name: XPACK_REPORTING_ENCRYPTIONKEY
+              value: 7c2f4a6d8b0e1c3f5a7d9e2b4c6f8a1d
+          readinessProbe:
+            httpGet:
+              path: /api/status
+              port: 5601
+            initialDelaySeconds: 40
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/status
+              port: 5601
+            initialDelaySeconds: 80
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "512Mi"
+            limits:
+              cpu: "800m"
+              memory: "1Gi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kibana
+  namespace: payment-poc
+spec:
+  selector:
+    app: kibana
+  ports:
+    - port: 5601
+      targetPort: 5601
+      nodePort: 30056
+  type: NodePort

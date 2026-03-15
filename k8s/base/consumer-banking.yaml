@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: consumer-banking
+  namespace: payment-poc
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: consumer-banking
+  template:
+    metadata:
+      labels:
+        app: consumer-banking
+    spec:
+      containers:
+        - name: consumer-banking
+          image: consumer-banking:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8083
+          env:
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: kafka.payment-poc.svc:9092
+            - name: KAFKA_TOPIC_ISO8583
+              value: payments.iso8583.in
+            - name: KAFKA_TOPIC_ISO20022
+              value: payments.iso20022.in
+            - name: KAFKA_TOPIC_DLQ
+              value: payments.dlq
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:postgresql://postgres.payment-poc.svc:5432/payments
+            - name: SPRING_DATASOURCE_USERNAME
+              value: postgres
+            - name: SPRING_DATASOURCE_PASSWORD
+              value: postgres
+            - name: MANAGEMENT_OTLP_TRACING_ENDPOINT
+              value: http://otel-collector.payment-poc.svc:4318/v1/traces
+            - name: MANAGEMENT_OTLP_METRICS_EXPORT_URL
+              value: http://otel-collector.payment-poc.svc:4318/v1/metrics
+            - name: MANAGEMENT_OTLP_METRICS_EXPORT_STEP
+              value: "10s"
+            - name: MANAGEMENT_TRACING_SAMPLING_PROBABILITY
+              value: "1.0"
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8083
+            initialDelaySeconds: 25
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: consumer-banking
+  namespace: payment-poc
+spec:
+  selector:
+    app: consumer-banking
+  ports:
+    - port: 8083
+      targetPort: 8083

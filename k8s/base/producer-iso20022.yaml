@@ -1,0 +1,54 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: producer-iso20022
+  namespace: payment-poc
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: producer-iso20022
+  template:
+    metadata:
+      labels:
+        app: producer-iso20022
+    spec:
+      containers:
+        - name: producer-iso20022
+          image: producer-iso20022:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8082
+          env:
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: kafka.payment-poc.svc:9092
+            - name: KAFKA_TOPIC_ISO20022
+              value: payments.iso20022.in
+            - name: MANAGEMENT_OTLP_TRACING_ENDPOINT
+              value: http://otel-collector.payment-poc.svc:4318/v1/traces
+            - name: MANAGEMENT_OTLP_METRICS_EXPORT_URL
+              value: http://otel-collector.payment-poc.svc:4318/v1/metrics
+            - name: MANAGEMENT_OTLP_METRICS_EXPORT_STEP
+              value: "10s"
+            - name: MANAGEMENT_TRACING_SAMPLING_PROBABILITY
+              value: "1.0"
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8082
+            initialDelaySeconds: 20
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: producer-iso20022
+  namespace: payment-poc
+spec:
+  selector:
+    app: producer-iso20022
+  ports:
+    - port: 8082
+      targetPort: 8082
+      nodePort: 30082
+  type: NodePort

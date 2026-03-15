@@ -1,0 +1,125 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: otel-collector-config
+  namespace: payment-poc
+data:
+  collector-config.yaml: |
+    receivers:
+      otlp:
+        protocols:
+          grpc:
+            endpoint: 0.0.0.0:4317
+          http:
+            endpoint: 0.0.0.0:4318
+
+    processors:
+      filter/metrics_allow:
+        metrics:
+          include:
+            match_type: regexp
+            metric_names:
+              - ^jvm\.threads\.live$
+              - ^jvm\.memory\.(used|max)$
+              - ^process\.(cpu\.usage|uptime)$
+              - ^system\.cpu\.usage$
+              - ^hikaricp\.connections\.(active|idle|max|min|pending)$
+                - ^kafka\.consumer\..*lag.*$
+      batch:
+        send_batch_size: 1024
+        timeout: 5s
+
+    extensions:
+      health_check:
+        endpoint: 0.0.0.0:13133
+
+    exporters:
+      debug:
+        verbosity: basic
+      elasticsearch:
+        endpoints: ["http://elasticsearch.payment-poc.svc:9200"]
+        traces_index: "payments-traces"
+        logs_index: "payments-logs"
+        metrics_index: "payments-metrics"
+
+    service:
+      extensions: [health_check]
+      pipelines:
+        traces:
+          receivers: [otlp]
+          processors: [batch]
+          exporters: [elasticsearch, debug]
+        metrics:
+          receivers: [otlp]
+          processors: [filter/metrics_allow, batch]
+          exporters: [elasticsearch, debug]
+        logs:
+          receivers: [otlp]
+          processors: [batch]
+          exporters: [elasticsearch, debug]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: otel-collector
+  namespace: payment-poc
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: otel-collector
+  template:
+    metadata:
+      labels:
+        app: otel-collector
+    spec:
+      containers:
+        - name: otel-collector
+          image: otel/opentelemetry-collector-contrib:0.118.0
+          imagePullPolicy: IfNotPresent
+          args: ["--config=/conf/collector-config.yaml"]
+          ports:
+            - containerPort: 4317
+            - containerPort: 4318
+            - containerPort: 8888
+            - containerPort: 13133
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 13133
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          volumeMounts:
+            - name: collector-config
+              mountPath: /conf
+      volumes:
+        - name: collector-config
+          configMap:
+            name: otel-collector-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: otel-collector
+  namespace: payment-poc
+spec:
+  selector:
+    app: otel-collector
+  ports:
+    - name: otlp-grpc
+      port: 4317
+      targetPort: 4317
+    - name: otlp-http
+      port: 4318
+      targetPort: 4318
+    - name: metrics
+      port: 8888
+      targetPort: 8888
+  type: ClusterIP
